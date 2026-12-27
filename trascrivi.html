@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<title>Trascrivi - Cover Lab</title>
+<link rel="icon" href="icons/icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav><a href="./">Suona</a><a href="trascrivi.html" aria-current="page">Trascrivi</a></nav>
+  <header>
+    <h1>Trascrivi il basso</h1>
+    <p>Non trovi la tab? Carica la canzone: il telefono isola il basso e la scrive.</p>
+  </header>
+
+  <form id="form">
+    <label class="file">
+      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg">
+      <strong id="fileName">Scegli il file audio</strong>
+      <span id="fileInfo">MP3, WAV, M4A, FLAC. Resta sul telefono.</span>
+    </label>
+    <div class="row">
+      <label>Quanto trascrivere
+        <select id="length">
+          <option value="30">30 secondi</option>
+          <option value="60" selected>1 minuto</option>
+          <option value="0">Tutto il brano</option>
+        </select>
+      </label>
+      <label>A partire da
+        <input id="from" type="text" inputmode="text" value="0:00" pattern="\d+(:[0-5]?\d)?" autocomplete="off">
+      </label>
+    </div>
+    <label>Accordatura <select id="tuning"></select></label>
+    <button id="go" disabled>Trascrivi il basso</button>
+    <p class="note" id="device">Controllo il telefono…</p>
+  </form>
+
+  <section id="progress" hidden aria-live="polite">
+    <h2 id="stage"></h2>
+    <progress id="bar" max="1" value="0"></progress>
+    <p class="note"><span id="clock">0:00</span> · Tieni aperta questa pagina e lo schermo acceso.</p>
+  </section>
+
+  <section id="error" class="error" hidden role="alert"></section>
+
+  <section id="result" hidden>
+    <h2 id="summary"></h2>
+    <p id="quality"></p>
+
+    <h3>Ascolta e confronta</h3>
+    <label class="audio">Solo il basso isolato<audio id="stem" controls></audio></label>
+    <label class="audio">Brano + note trovate dall'app<audio id="check" controls></audio></label>
+
+    <h3>Tab</h3>
+    <div class="row">
+      <label>Velocità del battito
+        <select id="factor">
+          <option value="0.5">Dimezza</option>
+          <option value="1" selected>Automatica</option>
+          <option value="2">Raddoppia</option>
+        </select>
+      </label>
+      <label>Inizio battuta
+        <select id="shift">
+          <option value="0">Automatico</option>
+          <option value="3">1 battito dopo</option>
+          <option value="2">2 battiti dopo</option>
+          <option value="1">3 battiti dopo</option>
+        </select>
+      </label>
+    </div>
+    <pre id="tab" tabindex="0"></pre>
+
+    <h3>Scarica</h3>
+    <div class="downloads">
+      <a id="dlTab">Tab in testo</a><a id="dlMidi">MIDI</a><a id="dlStem">Basso isolato</a>
+    </div>
+
+    <h3>Dati della prova</h3>
+    <pre id="report" class="report"></pre>
+    <button type="button" id="copy" class="secondary">Copia i dati</button>
+  </section>
+</main>
+<script type="module" src="js/trascrivi.js"></script>
+</body>
+</html>
