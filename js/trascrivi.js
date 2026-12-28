@@ -1,4 +1,3 @@
-import * as ort from '../vendor/ort/ort.webgpu.min.mjs';
 import { Separator, SR } from './separate.js';
 import { analyse, build } from './pipeline.js';
 import { TUNINGS, textTab, midiFile } from './tab.js';
@@ -8,11 +7,18 @@ const MODEL = new URLSearchParams(location.search).get('model') === 'local' ? 'm
   : 'https://huggingface.co/monteslu/htdemucs-web-onnx/resolve/a4a57cc0cf707e5b9a3e6ad3c2c4b21fcbe608c1/';
 const CACHE = 'cover-lab-modelli-1';
 const $ = (id) => document.getElementById(id);
+const pct = (x) => `${Math.round(x * 100)}%`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-ort.env.wasm.wasmPaths = new URL('../vendor/ort/', import.meta.url).href;
-ort.env.wasm.numThreads = 1;
-ort.env.logLevel = 'error';
+// Ogni variante e' una copia separata del motore: se quella con la scheda
+// grafica si guasta, l'altra riparte pulita.
+async function engine(gpu) {
+  const ort = await import(`../vendor/ort/ort.webgpu.min.mjs?motore=${gpu ? 'gpu' : 'cpu'}`);
+  ort.env.wasm.wasmPaths = new URL('../vendor/ort/', import.meta.url).href;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = 'error';
+  return ort;
+}
 
 for (const [id, t] of Object.entries(TUNINGS)) $('tuning').add(new Option(t.label, id));
 
@@ -24,8 +30,8 @@ async function checkDevice() {
   const i = adapter?.info ?? {};
   gpuInfo = { ok: f16, name: [i.vendor, i.architecture, i.description].filter(Boolean).join(' ') || 'sconosciuta', found: !!adapter };
   $('device').textContent = f16
-    ? 'Scheda grafica del telefono pronta. Il primo avvio scarica 126 MB: meglio col Wi-Fi.'
-    : 'Qui non posso usare la scheda grafica: la separazione funzionerà, ma sarà molto lenta. Prova con 30 secondi.';
+    ? 'Scheda grafica pronta. Il primo avvio scarica 126 MB: meglio col Wi-Fi.'
+    : 'Qui non posso usare la scheda grafica: la separazione funzionerà, ma sarà lenta. Prova con 30 secondi.';
 }
 const deviceReady = checkDevice();
 
@@ -143,14 +149,31 @@ $('form').addEventListener('submit', async (ev) => {
     const seconds = mix.left.length / SR;
     lap('lettura');
 
-    stage('Preparo il modello che separa gli strumenti…', 0);
-    separator = new Separator(ort, { gpu: gpuInfo.ok });
     const manifest = await (await fetch('models/htdemucs-manifest.json')).json();
-    await separator.load(manifest, (f) => fetchCached(MODEL + f), (p) => stage('Preparo il modello che separa gli strumenti…', p));
-    lap('modello');
-
-    stage('Isolo il basso…', 0);
-    const stems = await separator.separate(mix.left, mix.right, ['bass', 'drums'], (p) => stage('Isolo il basso…', p));
+    let ort;
+    const isolate = async (gpu) => {
+      const how = gpu ? '' : ' (col processore, più lento)';
+      const preparing = `Preparo il modello che separa gli strumenti${how}…`, working = `Isolo il basso${how}…`;
+      stage(preparing, 0);
+      ort = await engine(gpu);
+      separator = new Separator(ort, { gpu });
+      await separator.load(manifest, (f) => fetchCached(MODEL + f), (p) => stage(preparing, p));
+      lap('modello');
+      stage(working, 0);
+      const out = await separator.separate(mix.left, mix.right, ['bass', 'drums'], (p) => stage(working, p));
+      check = separator.check;
+      return out;
+    };
+    let check, stems, usedGpu = gpuInfo.ok, gpuProblem = '';
+    try { stems = await isolate(usedGpu); }
+    catch (e) {
+      if (!usedGpu) throw e;
+      console.warn(e);
+      gpuProblem = e?.message ?? String(e);
+      await separator?.release().catch(() => {});
+      usedGpu = false;
+      stems = await isolate(false);
+    }
     await separator.release(); separator = null;
     lap('separazione');
 
@@ -172,7 +195,10 @@ $('form').addEventListener('submit', async (ev) => {
       `Audio trascritto: ${clock(seconds)}`, `Tempo totale: ${clock(total)}`,
       ...Object.entries(times).map(([k, v]) => `  ${k}: ${v.toFixed(1)} s`),
       `Separazione: ${(seconds / times.separazione).toFixed(2)} volte il tempo reale`,
-      `Motore: ${gpuInfo.ok ? 'scheda grafica' : 'processore'} (${gpuInfo.name})`,
+      `Motore: ${usedGpu ? 'scheda grafica' : 'processore'} (${gpuInfo.name})`,
+      ...(gpuProblem ? [`Scheda grafica scartata: ${gpuProblem.slice(0, 200)}`] : []),
+      `Controllo dei calcoli: ${check.residual.toFixed(0)} dB (${check.residual < -25 ? 'giusti' : 'sospetti'})`,
+      `Nel brano: basso ${pct(check.share.bass)}, batteria ${pct(check.share.drums)}, voce ${pct(check.share.vocals)}, altro ${pct(check.share.other)}`,
       `Accordo fra i metodi: ${conf === undefined ? '-' : Math.round(conf * 100) + '%'}`,
       `Scarto dalla griglia: ${Math.round(r.gridError * 100)}% di un sedicesimo`,
     ].join('\n');

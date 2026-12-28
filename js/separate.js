@@ -6,7 +6,7 @@ export const SR = 44100;
 const SEG = 343980; // 7,8 secondi: lunghezza fissa richiesta dal modello
 const NFFT = 4096, HOP = 1024, BINS = 2048, FRAMES = 336, PAD = 1536;
 const STEMS = ['drums', 'bass', 'other', 'vocals'];
-const OVERLAP = 0.1;
+const OVERLAP = 0.25; // come Demucs originale
 
 // Nodi che in fp16 su GPU darebbero NaN: vanno calcolati sulla CPU.
 const CPU_NODES = ['/ReduceMean', '/Sub', '/Pow', '/ReduceMean_1', '/Clip', '/Sqrt', '/Add', '/Div',
@@ -101,6 +101,7 @@ export class Separator {
     for (let i = 0; i < this.pieces.length; i++) {
       const { inputs, outputs } = manifest.pieces[i];
       const result = await this.pieces[i].run(Object.fromEntries(inputs.map((n) => [n, values.get(n)])));
+      if (!this.gpu) await new Promise((r) => setTimeout(r)); // la pagina resta reattiva
       for (const n of outputs) values.set(n, result[n]);
       for (const n of inputs) if (this.lastUse.get(n) === i) { values.get(n).dispose(); values.delete(n); }
     }
@@ -121,7 +122,9 @@ export class Separator {
     const weight = new Float32Array(n);
     const stride = Math.floor(SEG * (1 - OVERLAP));
     const count = Math.max(1, Math.ceil((n - SEG * OVERLAP) / stride));
-    const l = new Float32Array(SEG), r = new Float32Array(SEG), tmp = new Float32Array(SEG);
+    const l = new Float32Array(SEG), r = new Float32Array(SEG), tmp = new Float32Array(SEG), total = new Float32Array(SEG);
+    const energy = [0, 0, 0, 0];
+    let mixEnergy = 1e-9, missing = 0;
     for (let c = 0; c < count; c++) {
       const start = c * stride, len = Math.min(SEG, n - start);
       l.fill(0); r.fill(0);
@@ -130,19 +133,34 @@ export class Separator {
       const probe = freq[1000] + time[1000];
       if (!Number.isFinite(probe)) throw new Error('Il modello ha prodotto valori non validi su questo dispositivo.');
       for (let i = 0; i < len; i++) weight[start + i] += Math.min(i + 1, SEG - i);
-      for (const stem of wanted) {
-        const s = STEMS.indexOf(stem);
+      // La somma dei quattro strumenti deve ridare il brano: se non torna,
+      // il dispositivo sta sbagliando i calcoli.
+      total.fill(0);
+      for (let s = 0; s < STEMS.length; s++) {
         tmp.fill(0);
         inverseMono(freq, s * 4 * BINS * FRAMES, tmp);
-        const base = s * 2 * SEG, dest = out[stem];
+        const base = s * 2 * SEG, dest = out[STEMS[s]];
         for (let i = 0; i < len; i++) {
           const v = tmp[i] + 0.5 * (time[base + i] + time[base + SEG + i]);
-          dest[start + i] += (v * std + mean) * Math.min(i + 1, SEG - i);
+          total[i] += v;
+          energy[s] += v * v;
+          if (dest) dest[start + i] += (v * std + mean) * Math.min(i + 1, SEG - i);
         }
       }
+      for (let i = 0; i < len; i++) {
+        const m = 0.5 * (l[i] + r[i]);
+        mixEnergy += m * m; missing += (m - total[i]) ** 2;
+      }
+      // Con i calcoli giusti lo scarto e' sotto -30 dB.
+      if (this.gpu && mixEnergy > 1 && !(missing < mixEnergy * 0.03)) throw new Error('La scheda grafica sbaglia i calcoli.');
       onProgress((c + 1) / count);
     }
     for (const stem of wanted) for (let i = 0; i < n; i++) out[stem][i] /= weight[i];
+    const sum = energy.reduce((a, b) => a + b, 1e-9);
+    this.check = {
+      residual: 10 * Math.log10(missing / mixEnergy + 1e-9), // dB, piu' basso = meglio
+      share: Object.fromEntries(STEMS.map((n, i) => [n, energy[i] / sum])),
+    };
     return out;
   }
 
