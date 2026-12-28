@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Cerca - Cover Lab</title>
+<link rel="icon" href="icons/icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav><a href="cerca.html" aria-current="page">Cerca</a><a href="./">Suona</a><a href="trascrivi.html">Trascrivi</a></nav>
+  <h1>Cerca una canzone</h1>
+
+  <form id="form" class="search">
+    <label>Titolo <input type="text" id="title" required autocomplete="off" enterkeyhint="search"></label>
+    <label>Artista <input type="text" id="artist" autocomplete="off" enterkeyhint="search"></label>
+    <fieldset>
+      <legend>Strumento</legend>
+      <label><input type="radio" name="instrument" value="basso" checked> Basso</label>
+      <label><input type="radio" name="instrument" value="chitarra"> Chitarra</label>
+    </fieldset>
+    <button>Cerca</button>
+  </form>
+
+  <section id="savedBox" hidden>
+    <h2>Brani salvati</h2>
+    <ul id="saved" class="list"></ul>
+  </section>
+
+  <section id="results" hidden>
+    <div class="head"><h2 id="heading"></h2><button type="button" id="save" class="secondary" aria-pressed="false">Salva brano</button></div>
+
+    <h3>File pronti da suonare</h3>
+    <p class="note">Apri un sito, scarica il file Guitar Pro, poi torna qui e aprilo in <a href="./">Suona</a>.</p>
+    <ul id="files" class="list"></ul>
+
+    <h3>Tab da leggere online</h3>
+    <ul id="tabs" class="list"></ul>
+
+    <h3>Video</h3>
+    <div id="player" hidden></div>
+    <p id="videoNote" class="note" aria-live="polite"></p>
+    <ul id="videos" class="videos"></ul>
+    <a id="youtube" class="button secondary" target="_blank" rel="noopener">Cerca su YouTube</a>
+    <details id="keyBox">
+      <summary>Mostra i video dentro l'app</summary>
+      <p>Serve una chiave gratuita di Google. Si crea una volta sola e resta su questo telefono.</p>
+      <ol>
+        <li>Apri <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a>, crea un progetto se te lo chiede e tocca "Abilita".</li>
+        <li>In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credenziali</a> crea una "Chiave API".</li>
+        <li>Limita la chiave ai siti web e aggiungi <code id="origin"></code>, poi limitala a YouTube Data API v3.</li>
+        <li>Incollala qui sotto.</li>
+      </ol>
+      <form id="keyForm">
+        <label>Chiave API <input type="text" id="key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button class="secondary">Salva la chiave</button>
+      </form>
+    </details>
+  </section>
+</main>
+<script type="module" src="js/cerca.js"></script>
+</body>
+</html>

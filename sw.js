@@ -1,6 +1,6 @@
 // Fa funzionare l'app senza rete e riceve i file dal menu "Condividi".
-const CACHE = 'cover-lab-app-2';
-const CORE = ['./', 'trascrivi.html', 'style.css', 'manifest.webmanifest', 'icons/icon.svg', 'js/player.js',
+const CACHE = 'cover-lab-app-3';
+const CORE = ['./', 'cerca.html', 'trascrivi.html', 'style.css', 'manifest.webmanifest', 'icons/icon.svg', 'js/player.js', 'js/cerca.js',
   'vendor/alphatab/alphaTab.min.js', 'vendor/alphatab/font/Bravura.woff2', 'vendor/alphatab/soundfont/sonivox.sf3'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));

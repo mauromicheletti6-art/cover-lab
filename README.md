@@ -2,6 +2,10 @@
 
 Web app per imparare cover di basso (e poi chitarra) dal telefono. Tutto il calcolo avviene nel browser: i file audio non vengono caricati da nessuna parte.
 
+## Cerca (`cerca.html`)
+
+Link già compilati ai siti di tab (nessuno scraping), video YouTube con la YouTube Data API e brani salvati. La chiave API la inserisce l'utente e resta nel suo browser: non va mai messa nel codice. I risultati restano in cache 30 giorni.
+
 ## Suona (`index.html`)
 
 Apre file Guitar Pro (gp3-gp) e MusicXML con alphaTab: pentagramma, tab, cursore, velocità, metronomo, possibilità di togliere il proprio strumento. Il codice è in `js/player.js`; `sw.js` serve per l'uso senza rete e per ricevere file dal menu Condividi di Android.
